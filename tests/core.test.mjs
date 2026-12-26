@@ -48,3 +48,14 @@ test("합성음의 음높이와 쉼을 찾는다", () => {
   const pts = pitchPoints(tr, al.pieces, hl);
   hl.forEach((h, k) => { const v = pts.filter((p) => p.x > k + 0.35 && p.x < k + 0.75).map((p) => p.y); assert.ok(v.length); assert.ok(Math.abs(v.reduce((a, b) => a + b, 0) / v.length - h) < 0.35, `${k}`); });
 });
+test("뉴스 문장: 1人, 지명, 이어지는 する", () => {
+  const s = build("キーウで1人が死亡、13人が負傷しました。"), r = Object.fromEntries(s.tokens.map((t) => [t.t, t.r]));
+  assert.equal(r["1人"], "ひとり"); assert.equal(r["キーウ"], "きーう");
+  assert.ok(s.phrases.some((p, i) => phrase(s, i) === "ふしょうしました" && p.acc === 5));
+  assert.equal(build("48時間続いた。").morae.join(""), "よんじゅうはちじかんつづいた");
+});
+test("단어장에는 사전형으로", () => {
+  const base = (t, w) => build(t).tokens.find((k) => k.t === w).base;
+  assert.equal(base("方針を固めました。", "固め"), "固める"); assert.equal(base("懸念が広がっています。", "広がっ"), "広がる");
+  assert.equal(base("対策に盛り込まれる。", "盛り込ま"), "盛り込む"); assert.equal(base("被害が大きくなった。", "大きく"), "大きい");
+});

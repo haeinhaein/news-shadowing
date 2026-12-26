@@ -26,19 +26,36 @@ const parseRow = (row) => {
   const f = row.split(",");
   // 표기가 쉼표인 단어도 뒤쪽 칸은 밀리지 않는다
   const tail = f.slice(-6), acc = tail[3].split("/");
-  return { s: f.slice(0, f.length - 12).join(","), pos: f.at(-12), pos1: f.at(-11), base: tail[0], read: tail[1],
+  return { s: f.slice(0, f.length - 12).join(","), pos: f.at(-12), pos1: f.at(-11), type: f.at(-8), form: f.at(-7), base: tail[0], read: tail[1],
     pron: tail[2].replace(/[’']/g, ""), acc: Number(acc[0]) || 0, joined: tail[5] === "1" };
 };
+
+const ROW = { カ: "く", ガ: "ぐ", サ: "す", タ: "つ", ナ: "ぬ", バ: "ぶ", マ: "む", ラ: "る", ワ: "う" };
+/** 활용된 동사와 형용사를 사전에 나오는 꼴로 (固め → 固める). 단어장에 쓴다. */
+function lemma({ s, pos, type, form }) {
+  if (form === "基本形") return s;
+  if (pos === "動詞") {
+    if (type === "サ変・スル") return "する";
+    if (type.startsWith("一段")) return /^(仮定|命令)/.test(form) ? s.replace(/.$/, "る") : `${s}る`;
+    const row = ROW[type.match(/^五段・(.)行/)?.[1]];
+    if (row) return s.replace(/.$/, row);
+  }
+  if (pos === "形容詞") return `${s.replace(/(く|かっ|かろ|けれ|き|ゅう)$/, "")}い`;
+  return s;
+}
 
 /** 발음 표기의 장음 ー를 원래 읽기의 글자로 되돌린다 (ケーザイ → けいざい). */
 function kanaOf(w) {
   const p = splitMorae(w.pron), r = splitMorae(w.read);
-  return p.map((m, i) => toHira(m === "ー" && r.length === p.length ? r[i] : m));
+  return p.map((m, i) => toHira(r.length === p.length && (m === "ー" || /[ヅヂ]/.test(r[i])) ? r[i] : m));
 }
 
 /** 문장 하나: tokens[{t 원문, r 읽기, pos, base, m0, m1}], morae[가나], phrases[{m0, m1, acc, pause}] */
 export function buildSentence(text, njd) {
   const words = njd.map(parseRow);
+  // 「攻撃する」「している」의 する・いる는 앞말에 이어서 발음한다
+  words.forEach((w, i) => { const p = words[i - 1];
+    w.leans = w.pos === "動詞" && !!p && ((w.type === "サ変・スル" && p.pos1 === "サ変接続") || (w.pos1 === "非自立" && p.pos === "助詞" && /^[てで]$/.test(p.s))); });
   const tokens = [], morae = [], phrases = [];
   let at = 0;
   const skip = () => { while (at < text.length && /\s/.test(text[at])) at++; };
@@ -55,12 +72,12 @@ export function buildSentence(text, njd) {
       if (!ms.length) { if (/[、,，]/.test(w.s) && phrases.length) phrases.at(-1).pause = true; continue; }
       const last = phrases.at(-1);
       if (last && w.joined && !last.pause) last.m1 += ms.length;
-      else phrases.push({ m0: morae.length, m1: morae.length + ms.length, acc: w.acc, pause: false });
+      else phrases.push({ m0: morae.length, m1: morae.length + ms.length, acc: w.acc, pause: false, leans: w.leans });
       morae.push(...ms);
     }
     const w = ws[0];
     tokens.push({ t, r: morae.slice(m0).join(""), pos: w.pos, proper: w.pos1 === "固有名詞",
-      base: ws.length === 1 && w.base !== "*" ? w.base.normalize("NFKC") : t, m0, m1: morae.length });
+      base: ws.length === 1 && w.base !== "*" ? lemma(w).normalize("NFKC") : t, m0, m1: morae.length });
   };
   for (let i = 0; i < words.length;) {
     skip();
@@ -73,6 +90,9 @@ export function buildSentence(text, njd) {
       at = stop;
       while (i < words.length && (words[i].pos1 === "数" || /[．.，,]/.test(words[i].s)) && (match(words[i]) < 0 || at >= text.length)) group.push(words[i++]);
       if (!group.length) group.push(words[i++]);
+      // 「一人」처럼 숫자와 단위가 한 단어면 단위까지 묶는다
+      const unit = norm(group.at(-1).s).replace(/^[〇一二三四五六七八九十百千万]+/, "");
+      if (unit && norm(text.slice(at, at + unit.length)) === unit) at += unit.length;
     } else {
       group.push(words[i++]);
       while (i < words.length) {
@@ -85,8 +105,15 @@ export function buildSentence(text, njd) {
     push(text.slice(start, at) || group.map((w) => w.s).join(""), group);
   }
   if (at < text.length) tokens.push({ t: text.slice(at), r: "", pos: "記号", proper: false, base: "", m0: morae.length, m1: morae.length });
-  for (const p of phrases) if (p.acc > p.m1 - p.m0) p.acc = 0;
-  return { text, tokens, morae, phrases };
+  const joined = [];
+  for (const { leans, ...p } of phrases) {
+    if (p.acc > p.m1 - p.m0) p.acc = 0;
+    const last = joined.at(-1);
+    if (!leans || !last || last.pause) { joined.push(p); continue; }
+    if (!last.acc && p.acc) last.acc = last.m1 - last.m0 + p.acc;
+    last.m1 = p.m1; last.pause = p.pause;
+  }
+  return { text, tokens, morae, phrases: joined };
 }
 function findFrom(text, from, w) {
   const t = norm(w.s);

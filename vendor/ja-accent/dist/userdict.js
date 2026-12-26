@@ -19,5 +19,8 @@ export const USER_DICT = `
 # it. Each has 部屋's or 戸's accent, and a high cost: it is taken only where the YomiScript reads it so.
 室,1345,1345,9000,名詞,一般,*,*,*,*,室,ヘヤ,ヘヤ,2/2,C2
 扉,1345,1345,9000,名詞,一般,*,*,*,*,扉,ト,ト,0/1,C3
+# news-shadowing 추가 (원본에서 바뀐 부분): NAIST-JDIC에 없는 지명
+キーウ,1354,1354,-3000,名詞,固有名詞,地域,一般,*,*,キーウ,キーウ,キーウ,1/3,C1
+オデーサ,1354,1354,-3000,名詞,固有名詞,地域,一般,*,*,オデーサ,オデーサ,オデーサ,2/4,C1
 `;
 //# sourceMappingURL=userdict.js.map

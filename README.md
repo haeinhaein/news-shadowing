@@ -8,6 +8,6 @@
 
 ## 포함된 오픈소스
 
-- `vendor/ja-accent`: [@yomiscript/ja-accent](https://github.com/receptron/yomiscript) 0.1.8 (Apache-2.0), jpreprocess 0.15.0의 WebAssembly
+- `vendor/ja-accent`: [@yomiscript/ja-accent](https://github.com/receptron/yomiscript) 0.1.8 (Apache-2.0), jpreprocess 0.15.0의 WebAssembly. `dist/userdict.js`에 지명을 추가함
 - `vendor/ja-dict`: NAIST-JDIC (`jpreprocess-naist-jdic` 0.15.0으로 빌드). 라이선스는 `vendor/ja-dict/NOTICE.txt`
 - `joyo.js`: joyo-kanji 0.2.1 (MIT)
